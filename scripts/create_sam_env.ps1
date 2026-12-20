@@ -42,8 +42,10 @@ $functionEnv = @{
 }
 
 $samEnv = @{
+    AuthFunction = $functionEnv
     ShelterRequestsFunction = $functionEnv
     VolunteerFunction = $functionEnv
+    DeliveriesFunction = $functionEnv
 }
 
 $json = $samEnv | ConvertTo-Json -Depth 5

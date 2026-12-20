@@ -98,11 +98,10 @@ Resources:
       Environment:
         Variables:
           DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
-          #AWS_ACCESS_KEY_ID: "local"
-          #AWS_SECRET_ACCESS_KEY: "local"
-          #AWS_DEFAULT_REGION: "ap-south-1"
           AWS_EC2_METADATA_DISABLED: "true"
           WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+          WARMCONNECT_OTP_SECRET: ""
+          REDIS_URL: ""
 
       Events:
         CreateShelterRequestApi:
@@ -247,6 +246,8 @@ Resources:
           AWS_DEFAULT_REGION: "ap-south-1"
           AWS_EC2_METADATA_DISABLED: "true"
           WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+          WARMCONNECT_OTP_SECRET: ""
+          REDIS_URL: ""
 
       Events:
         AvailableDeliveriesApi:

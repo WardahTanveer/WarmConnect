@@ -203,6 +203,7 @@ def resolve_collection_centre(user):
 # --------------------------------------------------
 
 def lambda_handler(event, context):
+    otpSecret = __import__("os").getenv("WARMCONNECT_OTP_SECRET")
     try:
         path = event.get("path", "").rstrip("/")
         method = event.get("httpMethod", "").upper()

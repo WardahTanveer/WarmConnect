@@ -1,0 +1,51 @@
+
+# Node.js
+node_modules/
+.next/
+out/
+dist/
+
+# Environment variables
+.env
+.env.local
+.env.*
+!.env.example
+scripts/env.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# AWS
+.aws-sam/
+.sam/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Secrets
+*.pem
+*.key
+
+
+# Local DynamoDB data and backups
+infrastructure/database/data/
+infrastructure/database/data_backup*/
+infrastructure/database/data_corrupted*/
+
+# Previous repository backup
+.git-old/
+backend/functions/auth/app_backup.py

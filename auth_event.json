@@ -1,0 +1,9 @@
+{
+  "httpMethod": "POST",
+  "path": "/auth/register",
+  "headers": {
+    "Content-Type": "application/json"
+  },
+  "body": "{\"name\":\"WarmConnect Test\",\"email\":\"warmconnect.test@example.com\",\"password\":\"TestPass123!\",\"role\":\"volunteer\"}",
+  "isBase64Encoded": false
+}

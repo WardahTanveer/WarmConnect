@@ -1,0 +1,477 @@
+
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Description: WarmConnect serverless backend infrastructure
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 10
+    MemorySize: 128
+
+Resources:
+  WarmConnectApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Dev
+      Cors:
+        AllowMethods: "'GET,POST,PATCH,OPTIONS'"
+        AllowHeaders: "'Content-Type,Authorization'"
+        AllowOrigin: "'http://localhost:3000'"
+
+  HealthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-health
+      CodeUri: ../backend/functions/health/
+      Handler: app.lambda_handler
+      Description: WarmConnect backend health check
+      Events:
+        HealthApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /health
+            Method: GET
+
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: python3.13
+    Properties:
+      FunctionName: warmconnect-auth
+      CodeUri: ../
+      Handler: backend.functions.auth.app.lambda_handler
+      Description: WarmConnect authentication and protected endpoints
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          #AWS_ACCESS_KEY_ID: "local"
+          #AWS_SECRET_ACCESS_KEY: "local"
+          #AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        RegisterApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /auth/register
+            Method: POST
+
+        LoginApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /auth/login
+            Method: POST
+
+        MeApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /auth/me
+            Method: GET
+
+        AdminCheckApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /auth/admin-check
+            Method: GET
+
+  ShelterRequestsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-shelter-requests
+      CodeUri: ../
+      Handler: backend.functions.shelter_requests.app.lambda_handler
+      Description: WarmConnect shelter assistance request management
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          #AWS_ACCESS_KEY_ID: "local"
+          #AWS_SECRET_ACCESS_KEY: "local"
+          #AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        CreateShelterRequestApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /shelter/requests
+            Method: POST
+
+        GetShelterRequestsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /shelter/requests
+            Method: GET
+
+        GetCollectionCentreRequestsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/requests
+            Method: GET
+
+        GetCollectionCentreMatchesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/requests/matches
+            Method: GET
+
+        GenerateConfirmationOTPApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /shelter/deliveries/{delivery_id}/confirmation-otp
+            Method: POST
+
+        GetApprovedReportsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /shelter/approved-reports
+            Method: GET
+
+        CreateRequestFromReportApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /shelter/requests/from-report
+            Method: POST
+
+  InventoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-inventory
+      CodeUri: ../
+      Handler: backend.functions.inventory.app.lambda_handler
+      Description: WarmConnect collection centre inventory management
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          #AWS_ACCESS_KEY_ID: "local"
+          #AWS_SECRET_ACCESS_KEY: "local"
+          #AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+      Events:
+        GetInventoryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/inventory
+            Method: GET
+        AddInventoryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/inventory
+            Method: POST
+        UpdateInventoryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/inventory
+            Method: PATCH
+
+  AllocationsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-allocations
+      CodeUri: ../
+      Handler: backend.functions.allocations.app.lambda_handler
+      Description: WarmConnect allocation management
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        GetAllocationsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/allocations
+            Method: GET
+
+        CreateAllocationApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/allocations
+            Method: POST
+
+        CancelAllocationApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/allocations
+            Method: PATCH
+
+  VolunteerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-volunteer
+      CodeUri: ../
+      Handler: backend.functions.volunteer.app.lambda_handler
+      Description: WarmConnect volunteer delivery management
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          AWS_ACCESS_KEY_ID: "local"
+          AWS_SECRET_ACCESS_KEY: "local"
+          AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        AvailableDeliveriesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/available
+            Method: GET
+
+        MyDeliveriesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/mine
+            Method: GET
+
+        ClaimDeliveryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/{delivery_id}/claim
+            Method: POST
+
+        ReleaseDeliveryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/{delivery_id}/release
+            Method: POST
+
+        UpdateDeliveryStatusApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/{delivery_id}/status
+            Method: POST
+
+        ConfirmDeliveryReceiptApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/{delivery_id}/confirm-receipt
+            Method: POST
+
+        UpdateVolunteerLocationApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /volunteer/deliveries/{delivery_id}/location
+            Method: POST
+
+
+  DeliveriesFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-deliveries
+      CodeUri: ../
+      Handler: backend.functions.deliveries.app.lambda_handler
+      Description: WarmConnect shared delivery details and tracking
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          AWS_ACCESS_KEY_ID: "local"
+          AWS_SECRET_ACCESS_KEY: "local"
+          AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        ViewDeliveryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /deliveries/{delivery_id}
+            Method: GET
+
+        ListDeliveriesApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /deliveries
+            Method: GET
+
+  ReportsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-reports
+      CodeUri: ../
+      Handler: backend.functions.reports.app.lambda_handler
+      Description: WarmConnect reporter assistance report management
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          AWS_ACCESS_KEY_ID: "local"
+          AWS_SECRET_ACCESS_KEY: "local"
+          AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        CreateReportApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /reports
+            Method: POST
+
+        GetMyReportsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /reports/my
+            Method: GET
+
+        GetSingleReportApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /reports/{report_id}
+            Method: GET
+
+        UpdateReportApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /reports/{report_id}
+            Method: PATCH
+
+  AdminFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: warmconnect-admin
+      CodeUri: ../
+      Handler: backend.functions.admin.app.lambda_handler
+      Description: WarmConnect admin dashboard and assistance report management
+      Timeout: 30
+      MemorySize: 256
+
+      Environment:
+        Variables:
+          DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+          AWS_ACCESS_KEY_ID: "local"
+          AWS_SECRET_ACCESS_KEY: "local"
+          AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+          WARMCONNECT_JWT_SECRET: "local-development-secret-change-this"
+
+      Events:
+        AdminOverviewApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/overview
+            Method: GET
+
+        AdminReportsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/reports
+            Method: GET
+
+        AdminUpdateReportStatusApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/reports/{report_id}/status
+            Method: PATCH
+
+        AdminGetAllUsersApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/users
+            Method: GET
+
+        AdminGetShelterRequestsApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/shelter-requests
+            Method: GET
+
+        UpdateUserStatusApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /admin/users/{user_id}/status
+            Method: PATCH
+
+Outputs:
+  WarmConnectApiUrl:
+    Description: WarmConnect API endpoint
+    Value: !Sub "https://${WarmConnectApi}.execute-api.${AWS::Region}.amazonaws.com/Dev/"
+
+  HealthFunctionName:
+    Description: Health check Lambda function
+    Value: !Ref HealthFunction
+
+  AuthFunctionName:
+    Description: Authentication Lambda function
+    Value: !Ref AuthFunction
+
+  ShelterRequestsFunctionName:
+    Description: Shelter request management Lambda function
+    Value: !Ref ShelterRequestsFunction
+
+  VolunteerFunctionName:
+    Description: Volunteer delivery management Lambda function
+    Value: !Ref VolunteerFunction
+
+  DeliveriesFunctionName:
+    Description: Shared delivery details and tracking Lambda function
+    Value: !Ref DeliveriesFunction
+
+  ReportsFunctionName:
+    Description: Reporter assistance report management Lambda function
+    Value: !Ref ReportsFunction
+
+  AdminFunctionName:
+    Description: Admin overview and report management Lambda function
+    Value: !Ref AdminFunction

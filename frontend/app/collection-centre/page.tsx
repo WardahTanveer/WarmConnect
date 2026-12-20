@@ -36,6 +36,8 @@ import {
   type Allocation as ApiAllocation,
 } from "@/services/allocation.service";
 
+import { createDelivery } from "@/services/delivery.service";
+
 import {
   getRequestMatches,
   type RequestMatch,
@@ -107,6 +109,13 @@ export default function CollectionCentreDashboard() {
   const [selectedInventoryId, setSelectedInventoryId] = useState("");
   const [allocationQuantity, setAllocationQuantity] = useState("10");
   const [allocationError, setAllocationError] = useState("");
+
+  // Delivery creation
+  const [selectedAllocationIds, setSelectedAllocationIds] = useState<string[]>(
+    []
+  );
+  const [isCreatingDelivery, setIsCreatingDelivery] = useState(false);
+  const [deliveryError, setDeliveryError] = useState("");
 
   useEffect(() => {
     async function fetchInventory() {
@@ -218,6 +227,69 @@ export default function CollectionCentreDashboard() {
       .toLowerCase()
       .includes(search.toLowerCase())
   );
+
+  // All selected allocations must belong to the same shelter.
+  const selectedShelterId = apiAllocations.find((allocation) =>
+    selectedAllocationIds.includes(allocation.allocation_id)
+  )?.shelter_id;
+
+  function toggleAllocationSelection(
+    allocation: ApiAllocation,
+    checked: boolean
+  ) {
+    setDeliveryError("");
+    setSuccess("");
+
+    if (allocation.status !== "reserved") return;
+
+    setSelectedAllocationIds((previous) => {
+      if (checked) {
+        if (
+          previous.length > 0 &&
+          allocation.shelter_id !== selectedShelterId
+        ) {
+          return previous;
+        }
+
+        return previous.includes(allocation.allocation_id)
+          ? previous
+          : [...previous, allocation.allocation_id];
+      }
+
+      return previous.filter((id) => id !== allocation.allocation_id);
+    });
+  }
+
+  async function handleCreateDelivery() {
+    if (selectedAllocationIds.length === 0 || isCreatingDelivery) return;
+
+    setIsCreatingDelivery(true);
+    setDeliveryError("");
+    setSuccess("");
+
+    try {
+      const response = await createDelivery(selectedAllocationIds);
+
+      setSuccess(
+        response.message ||
+          `Delivery ${response.delivery.delivery_id} created successfully.`
+      );
+
+      setSelectedAllocationIds([]);
+
+      const allocationsResponse = await getAllocations();
+
+      if (allocationsResponse.success) {
+        setApiAllocations(allocationsResponse.allocations || []);
+      }
+    } catch (error) {
+      setDeliveryError(
+        error instanceof Error ? error.message : "Failed to create delivery."
+      );
+    } finally {
+      setIsCreatingDelivery(false);
+    }
+  }
 
   function resetStockLocation() {
     setStockAddress("");
@@ -406,6 +478,7 @@ export default function CollectionCentreDashboard() {
 
   async function handleCancelAllocation(allocationId: string) {
     setSuccess("");
+    setDeliveryError("");
 
     try {
       const response = await cancelAllocation(allocationId);
@@ -419,6 +492,10 @@ export default function CollectionCentreDashboard() {
         if (allocationsResponse.success) {
           setApiAllocations(allocationsResponse.allocations || []);
         }
+
+        setSelectedAllocationIds((previous) =>
+          previous.filter((id) => id !== allocationId)
+        );
 
         setInventory(
           inventoryResponse.inventory.map((item: ApiInventoryItem) => ({
@@ -921,18 +998,49 @@ export default function CollectionCentreDashboard() {
                       Resource Allocations
                     </h2>
                     <p className="mt-1 text-sm text-slate-500">
-                      Review shelter requests and manage resource allocations.
+                      Review shelter requests, select compatible reservations and create deliveries.
                     </p>
                   </div>
 
-                  <button
-                    onClick={() => setShowAllocationForm(true)}
-                    className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#172B4D] hover:border-[#E98B45]"
-                  >
-                    <Plus size={16} />
-                    Propose Allocation
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCreateDelivery}
+                      disabled={
+                        selectedAllocationIds.length === 0 ||
+                        isCreatingDelivery
+                      }
+                      className="flex items-center justify-center gap-2 rounded-lg bg-[#172B4D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#243d65] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Truck size={16} />
+                      {isCreatingDelivery
+                        ? "Creating Delivery..."
+                        : `Create Delivery (${selectedAllocationIds.length})`}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowAllocationForm(true)}
+                      className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-[#172B4D] hover:border-[#E98B45]"
+                    >
+                      <Plus size={16} />
+                      Propose Allocation
+                    </button>
+                  </div>
                 </div>
+
+                <div className="border-b bg-blue-50/60 px-6 py-3 text-sm text-blue-800">
+                  Select reserved allocations for the same shelter to group them into one delivery. The backend will verify that their destination locations match.
+                </div>
+
+                {deliveryError && (
+                  <div
+                    role="alert"
+                    className="mx-6 mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                  >
+                    {deliveryError}
+                  </div>
+                )}
 
                 {allocationsLoading && (
                   <p className="p-8 text-center text-sm text-slate-500">
@@ -949,9 +1057,10 @@ export default function CollectionCentreDashboard() {
                 {!allocationsLoading && !allocationsError && (
                   <>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[650px] text-left text-sm">
+                      <table className="w-full min-w-[750px] text-left text-sm">
                         <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                           <tr>
+                            <th className="px-6 py-4">Select</th>
                             <th className="px-6 py-4">Allocation / Shelter</th>
                             <th className="px-6 py-4">Item</th>
                             <th className="px-6 py-4">Quantity</th>
@@ -962,78 +1071,118 @@ export default function CollectionCentreDashboard() {
                         </thead>
 
                         <tbody className="divide-y divide-slate-100">
-                          {apiAllocations.map((allocation) => (
-                            <tr
-                              key={allocation.allocation_id}
-                              className="hover:bg-slate-50"
-                            >
-                              <td className="px-6 py-4">
-                                <p className="font-semibold text-[#172B4D]">
-                                  {allocation.allocation_id}
-                                </p>
-                                <p className="mt-1 text-slate-500">
-                                  Shelter: {allocation.shelter_id}
-                                </p>
-                              </td>
+                          {apiAllocations.map((allocation) => {
+                            const isSelected = selectedAllocationIds.includes(
+                              allocation.allocation_id
+                            );
 
-                              <td className="px-6 py-4 text-slate-600">
-                                {allocation.item_name}
-                              </td>
+                            const isReserved = allocation.status === "reserved";
 
-                              <td className="px-6 py-4 text-slate-600">
-                                {allocation.quantity}
-                              </td>
+                            const belongsToDifferentShelter =
+                              selectedShelterId !== undefined &&
+                              allocation.shelter_id !== selectedShelterId;
 
-                              <td className="px-6 py-4">
-                                <span
-                                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                    allocation.status === "reserved"
-                                      ? "bg-amber-50 text-amber-700"
-                                      : allocation.status === "picked_up"
-                                      ? "bg-blue-50 text-blue-700"
-                                      : allocation.status === "in_transit"
-                                      ? "bg-purple-50 text-purple-700"
-                                      : allocation.status === "delivered"
-                                      ? "bg-green-50 text-green-700"
-                                      : "bg-red-50 text-red-700"
-                                  }`}
-                                >
-                                  {allocation.status.replace(/_/g, " ")}
-                                </span>
-                              </td>
-
-                              <td className="px-6 py-4 text-slate-500">
-                                {new Date(
-                                  allocation.created_at
-                                ).toLocaleDateString()}
-                              </td>
-
-                              <td className="px-6 py-4">
-                                {allocation.status === "reserved" ? (
-                                  <button
-                                    onClick={() => {
-                                      if (
-                                        window.confirm(
-                                          "Are you sure you want to cancel this allocation?"
-                                        )
-                                      ) {
-                                        handleCancelAllocation(
-                                          allocation.allocation_id
-                                        );
+                            return (
+                              <tr
+                                key={allocation.allocation_id}
+                                className={`hover:bg-slate-50 ${
+                                  isSelected ? "bg-blue-50/50" : ""
+                                }`}
+                              >
+                                <td className="px-6 py-4">
+                                  {isReserved ? (
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      disabled={
+                                        isCreatingDelivery ||
+                                        (!isSelected &&
+                                          belongsToDifferentShelter)
                                       }
-                                    }}
-                                    className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                      onChange={(event) =>
+                                        toggleAllocationSelection(
+                                          allocation,
+                                          event.target.checked
+                                        )
+                                      }
+                                      aria-label={`Select allocation ${allocation.allocation_id}`}
+                                      className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#172B4D] disabled:cursor-not-allowed disabled:opacity-40"
+                                    />
+                                  ) : (
+                                    <span className="text-slate-300">—</span>
+                                  )}
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  <p className="font-semibold text-[#172B4D]">
+                                    {allocation.allocation_id}
+                                  </p>
+                                  <p className="mt-1 text-slate-500">
+                                    Shelter: {allocation.shelter_id}
+                                  </p>
+                                </td>
+
+                                <td className="px-6 py-4 text-slate-600">
+                                  {allocation.item_name}
+                                </td>
+
+                                <td className="px-6 py-4 text-slate-600">
+                                  {allocation.quantity}
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  <span
+                                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                      allocation.status === "reserved"
+                                        ? "bg-amber-50 text-amber-700"
+                                        : allocation.status === "picked_up"
+                                        ? "bg-blue-50 text-blue-700"
+                                        : allocation.status === "in_transit"
+                                        ? "bg-purple-50 text-purple-700"
+                                        : allocation.status === "delivered"
+                                        ? "bg-green-50 text-green-700"
+                                        : "bg-red-50 text-red-700"
+                                    }`}
                                   >
-                                    Cancel
-                                  </button>
-                                ) : (
-                                  <span className="text-xs text-slate-400">
-                                    —
+                                    {allocation.status.replace(/_/g, " ")}
                                   </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
+                                </td>
+
+                                <td className="px-6 py-4 text-slate-500">
+                                  {new Date(
+                                    allocation.created_at
+                                  ).toLocaleDateString()}
+                                </td>
+
+                                <td className="px-6 py-4">
+                                  {isReserved ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (
+                                          window.confirm(
+                                            "Are you sure you want to cancel this allocation?"
+                                          )
+                                        ) {
+                                          handleCancelAllocation(
+                                            allocation.allocation_id
+                                          );
+                                        }
+                                      }}
+                                      disabled={isCreatingDelivery}
+                                      className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                                    >
+                                      Cancel
+                                    </button>
+                                  ) : (
+                                    <span className="text-xs text-slate-400">
+                                      —
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
 
@@ -1044,7 +1193,7 @@ export default function CollectionCentreDashboard() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between border-t px-6 py-4 text-xs text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-6 py-4 text-xs text-slate-400">
                       <span>{apiAllocations.length} allocations</span>
                       <span>
                         {reservedAllocations} reserved · {activeAllocations} active
@@ -1053,6 +1202,7 @@ export default function CollectionCentreDashboard() {
                   </>
                 )}
               </div>
+
               {/* Delivery Tracking */}
               <DeliveryTrackingPanel
                 title="Delivery Tracking"

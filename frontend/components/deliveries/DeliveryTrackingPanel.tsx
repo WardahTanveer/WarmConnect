@@ -93,6 +93,7 @@ interface DeliveryTrackingPanelProps {
   title?: string;
   description?: string;
   enableConfirmationOTP?: boolean;
+  refreshKey?: number;
 }
 
 function parseCoordinates(
@@ -451,6 +452,7 @@ export default function DeliveryTrackingPanel({
   title = "Delivery Tracking",
   description = "View delivery progress, allocated items and route information.",
   enableConfirmationOTP = false,
+  refreshKey = 0,
 }: DeliveryTrackingPanelProps) {
   const [deliveries, setDeliveries] = useState<DeliveryRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -485,7 +487,7 @@ export default function DeliveryTrackingPanel({
 
   useEffect(() => {
     void loadDeliveries();
-  }, [loadDeliveries]);
+  }, [loadDeliveries, refreshKey]);
 
   return (
     <>

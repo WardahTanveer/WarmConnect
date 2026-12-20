@@ -51,9 +51,19 @@ class LocalAPIHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(200)
-        self.send_header("Access-Control-Allow-Origin", "http://localhost:3000")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type,Authorization")
-        self.send_header("Access-Control-Allow-Methods", "GET,OPTIONS")
+        self.send_header(
+            "Access-Control-Allow-Origin",
+            "http://localhost:3000"
+        )
+        self.send_header(
+            "Access-Control-Allow-Headers",
+            "Content-Type,Authorization"
+        )
+        self.send_header(
+            "Access-Control-Allow-Methods",
+            "GET,POST,PATCH,OPTIONS"
+        )
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
 

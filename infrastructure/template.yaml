@@ -229,6 +229,13 @@ Resources:
             Path: /collection-centre/allocations
             Method: PATCH
 
+        CreateDeliveryApi:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WarmConnectApi
+            Path: /collection-centre/deliveries
+            Method: POST
+
   VolunteerFunction:
     Type: AWS::Serverless::Function
     Properties:

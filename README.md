@@ -8,9 +8,9 @@ The platform brings reporters, shelters, collection centres, volunteers and admi
 
 ## Team Members
 
-- [Abida Argawan](https://github.com/aby-TT) — @aby-TT
-- [Mohd Aaqib](https://github.com/aamirkid1) — @aamirkid1
-- [Wardah Tanveer](https://github.com/WardahTanveer) — @WardahTanveer
+- [Abida Argawan](https://github.com/aby-TT)
+- [Mohd Aaqib](https://github.com/aamirkid1)
+- [Wardah Tanveer](https://github.com/WardahTanveer)
 
 ## Core Workflow
 

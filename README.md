@@ -6,6 +6,12 @@ WarmConnect is a winter-relief coordination platform that connects verified assi
 
 The platform brings reporters, shelters, collection centres, volunteers and administrators together through a unified workflow—from reporting a need and allocating resources to coordinating deliveries and confirming receipt.
 
+## Team Members
+
+- [WardahTanveer](https://github.com/WardahTanveer)
+- [aamirkid1](https://github.com/aamirkid1)
+- [aby-TT](https://github.com/aby-TT)
+
 ## Core Workflow
 
 1. **Report a need:** Reporters submit assistance reports describing winter-relief requirements.
